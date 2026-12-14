@@ -78,7 +78,9 @@ function submit_(d) {
   lock.waitLock(20000);
   try {
     const ss = book_(), s = ss.getSheetByName('응답');
-    const now = new Date(), subId = sid + '-' + now.getTime();
+    const now = new Date();
+    // 긴 제출은 여러 조각으로 나뉘어 온다 → 같은 제출ID로 묶는다
+    const subId = (typeof d.subId === 'string' && d.subId.indexOf(sid + '-') === 0 && /^\d{6,10}-\d{10,16}$/.test(d.subId)) ? d.subId : sid + '-' + now.getTime();
     const out = rows.map(function (r) { return [now, team, sid, name, r[0], r[1], r[2], subId]; });
     s.getRange(s.getLastRow() + 1, 1, out.length, 8).setValues(out);
     rebuild_(ss);
@@ -91,7 +93,10 @@ function latest_(ss) {
   const v = ss.getSheetByName('응답').getDataRange().getValues().slice(1);
   const last = {};
   v.forEach(function (r) { const t = new Date(r[0]).getTime(); if (!last[r[2]] || t >= last[r[2]].t) last[r[2]] = { t: t, id: r[7] }; });
-  return v.filter(function (r) { return last[r[2]] && last[r[2]].id === r[7]; });
+  const keep = {};   // 같은 제출 안에서 같은 조원이 두 번 들어오면(재전송) 마지막 것만
+  const key = function (r) { return r[7] + '|' + String(r[4]).replace(/\s/g, ''); };
+  v.forEach(function (r, i) { if (last[r[2]] && last[r[2]].id === r[7]) keep[key(r)] = i; });
+  return v.filter(function (r, i) { return keep[key(r)] === i; });
 }
 
 function teams_() {

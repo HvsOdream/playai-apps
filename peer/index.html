@@ -98,7 +98,6 @@ function jsonp(params) {
     window[cb] = d => { done(); res(d); };
     s.onerror = () => { done(); rej(new Error('서버에 연결하지 못했습니다. 다시 눌러 주세요.')); };
     s.src = CLOUD_URL + '?' + new URLSearchParams(Object.assign({ callback: cb, k: K }, params));
-    if (s.src.length > 11000) { done(); return rej(new Error('이유가 너무 깁니다. 조금씩 줄여서 다시 눌러 주세요.')); }
     document.head.appendChild(s);
   });
 }
@@ -176,8 +175,18 @@ $('#go').addEventListener('click', async () => {
   try { d = collect(); } catch (e) { if (Array.isArray(e)) { say(e[1], 'err'); e[0].focus(); e[0].scrollIntoView({ block: 'center', behavior: 'smooth' }); return; } throw e; }
   $('#go').disabled = true; say('제출 중…');
   try {
-    const r = await jsonp({ action: 'submit', payload: JSON.stringify(d) });
-    if (!r || !r.ok) throw new Error(r && r.error || '제출에 실패했습니다.');
+    // 주소 길이 한도(약 12,000자) 때문에 조원이 많고 이유가 길면 나눠서 보낸다
+    const subId = d.sid + '-' + Date.now(), parts = [[]];
+    const size = rows => encodeURIComponent(JSON.stringify({ team: d.team, sid: d.sid, name: d.name, subId, rows })).length;
+    for (const row of d.rows) { const cur = parts[parts.length - 1]; if (cur.length && size(cur.concat([row])) > 7000) parts.push([row]); else cur.push(row); }
+    let r = { ok: true, count: 0 }, total = 0;
+    for (let i = 0; i < parts.length; i++) {
+      if (parts.length > 1) say('제출 중… (' + (i + 1) + '/' + parts.length + ')');
+      r = await jsonp({ action: 'submit', payload: JSON.stringify({ team: d.team, sid: d.sid, name: d.name, subId, rows: parts[i] }) });
+      if (!r || !r.ok) throw new Error((r && r.error || '제출에 실패했습니다.') + (i ? ' 다시 눌러 주세요.' : ''));
+      total += r.count;
+    }
+    r.count = total;
     const ts = Date.now(); saveDraft({ sentAt: ts }); showSent(ts);
     $('#form').style.display = 'none'; $('#done').style.display = 'block';
     $('#doneTxt').textContent = d.team + ' · ' + d.name + ' — 조원 ' + r.count + '명 평가가 접수됐습니다.';
