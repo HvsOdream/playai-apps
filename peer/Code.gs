@@ -139,7 +139,8 @@ function rebuild_(ss) {
     const sum = s.reduce(function (a, b) { return a + b; }, 0);
     const trim = n >= TRIM_MIN;
     const fin = trim ? (sum - s[0] - s[n - 1]) / (n - 2) : sum / n;
-    const row = [o.team, o.name, n, o.scores.join(', '), s[n - 1], s[0], Math.round(fin * 100) / 100, Math.round(sum / n * 100) / 100,
+    const row = [o.team, o.name, n, "'" + o.scores.join(', '),   // 앞의 ' = 글자로 저장(시트가 '9, 10, 9'를 날짜로 바꾸는 것 방지)
+      s[n - 1], s[0], Math.round(fin * 100) / 100, Math.round(sum / n * 100) / 100,
       trim ? '최고·최하 제외 평균' : '단순 평균(평가 ' + n + '개)', o.why.join('\n')];
     T[o.tk].members.push(row);
     return row;
