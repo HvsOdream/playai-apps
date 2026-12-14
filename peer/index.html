@@ -36,6 +36,8 @@ textarea{min-height:76px;resize:vertical}
 #done{display:none;text-align:center;padding:48px 16px}
 #done h1{margin-bottom:12px}
 #done p{color:#333}
+#sent{display:none;margin:0 0 14px;padding:12px 14px;border-radius:10px;background:#eef6f0;border:1px solid #b9d8c4;color:#1e5c3c;font-size:14px}
+.again{font:inherit;padding:12px 18px;border:1px solid #111;border-radius:10px;background:#fff;color:#111;cursor:pointer;margin-top:8px}
 footer{font-size:12px;color:var(--sub);margin-top:18px;text-align:center}
 @media(max-width:420px){.scores button{font-size:13px;padding:9px 0}}
 </style>
@@ -51,8 +53,10 @@ footer{font-size:12px;color:var(--sub);margin-top:18px;text-align:center}
     <li>내가 준 점수는 <b>조원에게 공개되지 않습니다.</b> 교수만 봅니다.</li>
     <li>조원들이 준 점수 중 최고·최하를 빼고 평균을 냅니다.</li>
     <li>다시 제출하면 마지막 제출만 반영됩니다.</li>
+    <li>적던 내용은 이 기기에 자동 저장됩니다. 새로고침해도 남아 있습니다.</li>
   </ul></div>
 
+  <div id="sent"></div>
   <section>
     <h2>나</h2>
     <label for="team">조 이름</label>
@@ -74,7 +78,8 @@ footer{font-size:12px;color:var(--sub);margin-top:18px;text-align:center}
 <div id="done">
   <h1>제출됐습니다</h1>
   <p id="doneTxt"></p>
-  <p style="font-size:14px;color:#666">고칠 게 있으면 이 페이지를 새로 열어 다시 제출하면 됩니다.<br>마지막 제출만 반영됩니다.</p>
+  <p style="font-size:14px;color:#666">고칠 게 있으면 아래 버튼으로 돌아가 다시 제출하면 됩니다.<br>마지막 제출만 반영됩니다.</p>
+  <button type="button" class="again" id="again">고쳐서 다시 제출</button>
 </div>
 </main>
 <script>
@@ -93,11 +98,12 @@ function jsonp(params) {
     window[cb] = d => { done(); res(d); };
     s.onerror = () => { done(); rej(new Error('서버에 연결하지 못했습니다. 다시 눌러 주세요.')); };
     s.src = CLOUD_URL + '?' + new URLSearchParams(Object.assign({ callback: cb, k: K }, params));
+    if (s.src.length > 11000) { done(); return rej(new Error('이유가 너무 깁니다. 조금씩 줄여서 다시 눌러 주세요.')); }
     document.head.appendChild(s);
   });
 }
 
-function addRow() {
+function addRow(pre) {
   n++;
   const sec = document.createElement('section');
   sec.className = 'row';
@@ -106,14 +112,34 @@ function addRow() {
     '<label>조원 이름</label><input class="m" list="memlist" autocomplete="off" placeholder="조원 이름" maxlength="20">' +
     '<label>점수 (10점 만점)</label><div class="scores" role="group" aria-label="점수">' +
     Array.from({ length: 11 }, (_, i) => '<button type="button" aria-pressed="false" data-v="' + i + '">' + i + '</button>').join('') + '</div>' +
-    '<label>이유 — 무엇을 했고, 왜 이 점수인가</label><textarea class="w" maxlength="300" placeholder="예: 회의마다 자료를 먼저 정리해 왔고, 기획서 ④⑤ 항목을 맡아 썼다."></textarea><div class="cnt">0 / 300</div>';
+    '<label>이유 — 무엇을 했고, 왜 이 점수인가</label><textarea class="w" maxlength="200" placeholder="예: 회의마다 자료를 먼저 정리해 왔고, 기획서 ④⑤ 항목을 맡아 썼다."></textarea><div class="cnt">0 / 200</div>';
   sec.querySelector('.scores').addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
     sec.querySelectorAll('.scores button').forEach(x => x.setAttribute('aria-pressed', x === b));
   });
-  sec.querySelector('.w').addEventListener('input', e => sec.querySelector('.cnt').textContent = e.target.value.length + ' / 300');
+  sec.querySelector('.w').addEventListener('input', e => sec.querySelector('.cnt').textContent = e.target.value.length + ' / 200');
   sec.querySelector('.rm').addEventListener('click', () => { if (document.querySelectorAll('.row').length > 1) { sec.remove(); renum(); } });
+  if (pre) {
+    sec.querySelector('.m').value = pre.name || '';
+    sec.querySelector('.w').value = pre.reason || '';
+    sec.querySelector('.cnt').textContent = (pre.reason || '').length + ' / 200';
+    if (pre.score !== null && pre.score !== undefined) { const b = sec.querySelector('.scores button[data-v="' + pre.score + '"]'); if (b) b.setAttribute('aria-pressed', 'true'); }
+  }
   $('#rows').appendChild(sec); renum();
+}
+
+const DKEY = 'peer_draft_2026_2';
+function snapshot() {
+  return { team: $('#team').value, sid: $('#sid').value, name: $('#name').value,
+    rows: [...document.querySelectorAll('.row')].map(sec => { const p = sec.querySelector('.scores button[aria-pressed=true]');
+      return { name: sec.querySelector('.m').value, score: p ? Number(p.dataset.v) : null, reason: sec.querySelector('.w').value }; }) };
+}
+function loadDraft() { try { return JSON.parse(localStorage.getItem(DKEY)) || null; } catch (e) { return null; } }
+function saveDraft(extra) { try { const d = Object.assign(loadDraft() || {}, snapshot(), extra || {}); localStorage.setItem(DKEY, JSON.stringify(d)); } catch (e) {} }
+function showSent(ts) {
+  if (!ts) return; const d = new Date(ts), z = x => String(x).padStart(2, '0');
+  $('#sent').textContent = '이 기기에서 ' + (d.getMonth() + 1) + '/' + d.getDate() + ' ' + z(d.getHours()) + ':' + z(d.getMinutes()) + '에 제출했습니다. 고칠 게 없으면 다시 낼 필요 없습니다.';
+  $('#sent').style.display = 'block';
 }
 function renum() { document.querySelectorAll('.row .ttl').forEach((e, i) => e.textContent = '조원 ' + (i + 1)); }
 
@@ -152,15 +178,22 @@ $('#go').addEventListener('click', async () => {
   try {
     const r = await jsonp({ action: 'submit', payload: JSON.stringify(d) });
     if (!r || !r.ok) throw new Error(r && r.error || '제출에 실패했습니다.');
+    const ts = Date.now(); saveDraft({ sentAt: ts }); showSent(ts);
     $('#form').style.display = 'none'; $('#done').style.display = 'block';
     $('#doneTxt').textContent = d.team + ' · ' + d.name + ' — 조원 ' + r.count + '명 평가가 접수됐습니다.';
     scrollTo(0, 0);
   } catch (e) { say(e.message, 'err'); }
   $('#go').disabled = false;
 });
-$('#add').addEventListener('click', addRow);
+$('#add').addEventListener('click', () => { addRow(); saveDraft(); });
+$('#again').addEventListener('click', () => { $('#done').style.display = 'none'; $('#form').style.display = 'block'; say(''); scrollTo(0, 0); });
+$('#form').addEventListener('input', () => saveDraft());
+$('#form').addEventListener('click', e => { if (e.target.closest('.scores button, .rm')) setTimeout(saveDraft, 0); });
+addEventListener('pageshow', () => { $('#go').disabled = false; });
 $('#team').addEventListener('input', fillMembers);
-for (let i = 0; i < 4; i++) addRow();
+const D0 = loadDraft();
+if (D0) { $('#team').value = D0.team || ''; $('#sid').value = D0.sid || ''; $('#name').value = D0.name || ''; showSent(D0.sentAt); }
+if (D0 && D0.rows && D0.rows.length) D0.rows.forEach(r => addRow(r)); else for (let i = 0; i < 4; i++) addRow();
 jsonp({ action: 'teams' }).then(r => {
   if (r && r.ok) { TEAMS = r.teams; $('#teamlist').innerHTML = Object.keys(TEAMS).map(t => '<option value="' + t.replace(/"/g, '&quot;') + '">').join(''); fillMembers(); }
   else if (r && r.error) say(r.error, 'err');
