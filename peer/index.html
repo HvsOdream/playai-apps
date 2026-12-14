@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>게임기획의이해 · 팀원 상호 평가</title>
+<style>
+:root{--ink:#111;--sub:#666;--line:#ddd;--bg:#f6f6f4;--card:#fff;--acc:#111;--warn:#c0392b;--ok:#1e7d4f}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Pretendard","KoPubWorld돋움체","Apple SD Gothic Neo","Malgun Gothic",sans-serif;-webkit-text-size-adjust:100%}
+main{max-width:640px;margin:0 auto;padding:28px 16px 80px}
+h1{font-size:26px;line-height:1.25;margin:0 0 4px;letter-spacing:-.02em}
+.kicker{font-size:13px;color:var(--sub);letter-spacing:.04em;margin-bottom:6px}
+.rules{margin:16px 0 22px;padding:14px 16px;background:var(--card);border:1px solid var(--line);border-radius:10px;font-size:14px;color:#333}
+.rules b{color:var(--ink)}
+.rules ul{margin:0;padding-left:18px}
+section{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:14px}
+h2{font-size:15px;margin:0 0 12px;display:flex;justify-content:space-between;align-items:center}
+label{display:block;font-size:13px;color:var(--sub);margin:10px 0 4px}
+label:first-of-type{margin-top:0}
+input,textarea{width:100%;font:inherit;padding:11px 12px;border:1px solid #bbb;border-radius:8px;background:#fff;color:var(--ink)}
+input:focus,textarea:focus{outline:2px solid var(--ink);outline-offset:1px;border-color:var(--ink)}
+textarea{min-height:76px;resize:vertical}
+.two{margin-top:10px;display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.scores{display:grid;grid-template-columns:repeat(11,1fr);gap:4px}
+.scores button{font:inherit;font-size:15px;padding:10px 0;border:1px solid #bbb;border-radius:6px;background:#fff;color:var(--ink);cursor:pointer}
+.scores button[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink);font-weight:700}
+.rm{font:inherit;font-size:13px;border:0;background:none;color:var(--sub);text-decoration:underline;cursor:pointer;padding:4px}
+.add{width:100%;font:inherit;padding:13px;border:1px dashed #999;border-radius:10px;background:none;color:var(--ink);cursor:pointer;margin-bottom:14px}
+.go{width:100%;font:inherit;font-size:17px;font-weight:700;padding:16px;border:0;border-radius:10px;background:var(--ink);color:#fff;cursor:pointer}
+.go[disabled]{opacity:.5;cursor:wait}
+#msg{margin:12px 0;font-size:14px;min-height:22px}
+#msg.err{color:var(--warn)} #msg.ok{color:var(--ok)}
+.cnt{font-size:12px;color:var(--sub);text-align:right;margin-top:2px}
+#done{display:none;text-align:center;padding:48px 16px}
+#done h1{margin-bottom:12px}
+#done p{color:#333}
+footer{font-size:12px;color:var(--sub);margin-top:18px;text-align:center}
+@media(max-width:420px){.scores button{font-size:13px;padding:9px 0}}
+</style>
+</head>
+<body>
+<main>
+<div id="form">
+  <div class="kicker">2026-2 게임기획의이해</div>
+  <h1>팀원 상호 평가</h1>
+  <div class="rules"><ul>
+    <li><b>나를 뺀 조원 전원</b>을 한 명씩 평가합니다.</li>
+    <li>점수는 <b>10점 만점</b>, 왜 그 점수인지 <b>이유</b>를 꼭 적습니다.</li>
+    <li>내가 준 점수는 <b>조원에게 공개되지 않습니다.</b> 교수만 봅니다.</li>
+    <li>조원들이 준 점수 중 최고·최하를 빼고 평균을 냅니다.</li>
+    <li>다시 제출하면 마지막 제출만 반영됩니다.</li>
+  </ul></div>
+
+  <section>
+    <h2>나</h2>
+    <label for="team">조 이름</label>
+    <input id="team" list="teamlist" autocomplete="off" placeholder="우리 조 이름" maxlength="30">
+    <datalist id="teamlist"></datalist>
+    <div class="two">
+      <div><label for="sid">학번</label><input id="sid" inputmode="numeric" autocomplete="off" placeholder="202600000" maxlength="10"></div>
+      <div><label for="name">이름</label><input id="name" autocomplete="off" placeholder="홍길동" maxlength="20"></div>
+    </div>
+  </section>
+
+  <div id="rows"></div>
+  <datalist id="memlist"></datalist>
+  <button type="button" class="add" id="add">+ 조원 추가</button>
+  <div id="msg" role="alert"></div>
+  <button type="button" class="go" id="go">제출하기</button>
+  <footer>제출이 안 되면 화면을 캡처해 교수에게 보내 주세요.</footer>
+</div>
+<div id="done">
+  <h1>제출됐습니다</h1>
+  <p id="doneTxt"></p>
+  <p style="font-size:14px;color:#666">고칠 게 있으면 이 페이지를 새로 열어 다시 제출하면 됩니다.<br>마지막 제출만 반영됩니다.</p>
+</div>
+</main>
+<script>
+const CLOUD_URL = 'https://script.google.com/macros/s/AKfycbwzPWwqACBU1oU6STNo7kX3FViuWpax1W3gdJn68tCNdf2altWG_FL4VwBAVBXgqAjZYg/exec';   // ← Apps Script 웹앱 /exec 주소
+const K = new URLSearchParams(location.search).get('k') || '';
+const $ = s => document.querySelector(s);
+let TEAMS = {}, n = 0;
+
+function jsonp(params) {
+  return new Promise((res, rej) => {
+    if (!CLOUD_URL) return rej(new Error('아직 제출 서버가 연결되지 않았습니다.'));
+    const cb = 'pe' + Date.now() + Math.floor(Math.random() * 1e4);
+    const s = document.createElement('script');
+    const t = setTimeout(() => { done(); rej(new Error('응답이 없습니다. 인터넷 연결을 확인하고 다시 눌러 주세요.')); }, 25000);
+    function done() { clearTimeout(t); delete window[cb]; s.remove(); }
+    window[cb] = d => { done(); res(d); };
+    s.onerror = () => { done(); rej(new Error('서버에 연결하지 못했습니다. 다시 눌러 주세요.')); };
+    s.src = CLOUD_URL + '?' + new URLSearchParams(Object.assign({ callback: cb, k: K }, params));
+    document.head.appendChild(s);
+  });
+}
+
+function addRow() {
+  n++;
+  const sec = document.createElement('section');
+  sec.className = 'row';
+  sec.innerHTML =
+    '<h2><span class="ttl"></span><button type="button" class="rm">삭제</button></h2>' +
+    '<label>조원 이름</label><input class="m" list="memlist" autocomplete="off" placeholder="조원 이름" maxlength="20">' +
+    '<label>점수 (10점 만점)</label><div class="scores" role="group" aria-label="점수">' +
+    Array.from({ length: 11 }, (_, i) => '<button type="button" aria-pressed="false" data-v="' + i + '">' + i + '</button>').join('') + '</div>' +
+    '<label>이유 — 무엇을 했고, 왜 이 점수인가</label><textarea class="w" maxlength="300" placeholder="예: 회의마다 자료를 먼저 정리해 왔고, 기획서 ④⑤ 항목을 맡아 썼다."></textarea><div class="cnt">0 / 300</div>';
+  sec.querySelector('.scores').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    sec.querySelectorAll('.scores button').forEach(x => x.setAttribute('aria-pressed', x === b));
+  });
+  sec.querySelector('.w').addEventListener('input', e => sec.querySelector('.cnt').textContent = e.target.value.length + ' / 300');
+  sec.querySelector('.rm').addEventListener('click', () => { if (document.querySelectorAll('.row').length > 1) { sec.remove(); renum(); } });
+  $('#rows').appendChild(sec); renum();
+}
+function renum() { document.querySelectorAll('.row .ttl').forEach((e, i) => e.textContent = '조원 ' + (i + 1)); }
+
+function fillMembers() {
+  const t = $('#team').value.replace(/\s+/g, '').replace(/조$/, '');
+  const key = Object.keys(TEAMS).find(x => x.replace(/\s+/g, '').replace(/조$/, '') === t);
+  $('#memlist').innerHTML = (key ? TEAMS[key] : []).map(m => '<option value="' + m.replace(/"/g, '&quot;') + '">').join('');
+}
+
+function collect() {
+  const team = $('#team').value.trim(), sid = $('#sid').value.trim(), name = $('#name').value.trim();
+  if (!team) throw [$('#team'), '조 이름을 적어 주세요.'];
+  if (!/^\d{6,10}$/.test(sid)) throw [$('#sid'), '학번을 숫자로 적어 주세요.'];
+  if (!name) throw [$('#name'), '이름을 적어 주세요.'];
+  const seen = new Set(), rows = [];
+  for (const sec of document.querySelectorAll('.row')) {
+    const m = sec.querySelector('.m'), w = sec.querySelector('.w'), p = sec.querySelector('.scores button[aria-pressed=true]');
+    const nm = m.value.trim(), lbl = sec.querySelector('.ttl').textContent;
+    if (!nm) throw [m, lbl + ': 이름을 적어 주세요. 안 쓰는 칸은 삭제하면 됩니다.'];
+    if (nm.replace(/\s/g, '') === name.replace(/\s/g, '')) throw [m, '자기 자신은 평가하지 않습니다.'];
+    if (seen.has(nm)) throw [m, nm + ' — 같은 조원이 두 번 들어갔습니다.'];
+    seen.add(nm);
+    if (!p) throw [sec.querySelector('.scores button'), nm + ': 점수를 골라 주세요.'];
+    if (w.value.trim().length < 5) throw [w, nm + ': 이유를 조금 더 적어 주세요.'];
+    rows.push({ name: nm, score: Number(p.dataset.v), reason: w.value.trim() });
+  }
+  return { team, sid, name, rows };
+}
+
+function say(t, cls) { const m = $('#msg'); m.textContent = t; m.className = cls || ''; }
+
+$('#go').addEventListener('click', async () => {
+  let d;
+  try { d = collect(); } catch (e) { if (Array.isArray(e)) { say(e[1], 'err'); e[0].focus(); e[0].scrollIntoView({ block: 'center', behavior: 'smooth' }); return; } throw e; }
+  $('#go').disabled = true; say('제출 중…');
+  try {
+    const r = await jsonp({ action: 'submit', payload: JSON.stringify(d) });
+    if (!r || !r.ok) throw new Error(r && r.error || '제출에 실패했습니다.');
+    $('#form').style.display = 'none'; $('#done').style.display = 'block';
+    $('#doneTxt').textContent = d.team + ' · ' + d.name + ' — 조원 ' + r.count + '명 평가가 접수됐습니다.';
+    scrollTo(0, 0);
+  } catch (e) { say(e.message, 'err'); }
+  $('#go').disabled = false;
+});
+$('#add').addEventListener('click', addRow);
+$('#team').addEventListener('input', fillMembers);
+for (let i = 0; i < 4; i++) addRow();
+jsonp({ action: 'teams' }).then(r => {
+  if (r && r.ok) { TEAMS = r.teams; $('#teamlist').innerHTML = Object.keys(TEAMS).map(t => '<option value="' + t.replace(/"/g, '&quot;') + '">').join(''); fillMembers(); }
+  else if (r && r.error) say(r.error, 'err');
+}).catch(() => {});
+</script>
+</body>
+</html>
