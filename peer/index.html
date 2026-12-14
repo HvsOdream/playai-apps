@@ -33,6 +33,9 @@ textarea{min-height:76px;resize:vertical}
 #msg{margin:12px 0;font-size:14px;min-height:22px}
 #msg.err{color:var(--warn)} #msg.ok{color:var(--ok)}
 .cnt{font-size:12px;color:var(--sub);text-align:right;margin-top:2px}
+.up p{margin:0 0 12px;font-size:14px;color:#333}
+.upbtn{display:block;text-align:center;padding:13px;border:1px solid #111;border-radius:10px;color:#111;text-decoration:none;font-weight:700}
+#done .up{text-align:left;margin-top:28px}
 #done{display:none;text-align:center;padding:48px 16px}
 #done h1{margin-bottom:12px}
 #done p{color:#333}
@@ -55,6 +58,12 @@ footer{font-size:12px;color:var(--sub);margin-top:18px;text-align:center}
     <li>다시 제출하면 마지막 제출만 반영됩니다.</li>
     <li>적던 내용은 이 기기에 자동 저장됩니다. 새로고침해도 남아 있습니다.</li>
   </ul></div>
+
+  <section class="up">
+    <h2>기말 발표자료 올리기</h2>
+    <p><b>조별로 한 명만</b> 올리면 됩니다. 파일 이름은 <b>조이름_발표자료</b>로 해 주세요.</p>
+    <a class="upbtn" href="https://www.dropbox.com/request/00zsisv5dhe05ph6ueq9" target="_blank" rel="noopener">발표자료 올리기 ↗</a>
+  </section>
 
   <div id="sent"></div>
   <section>
@@ -80,6 +89,11 @@ footer{font-size:12px;color:var(--sub);margin-top:18px;text-align:center}
   <p id="doneTxt"></p>
   <p style="font-size:14px;color:#666">고칠 게 있으면 아래 버튼으로 돌아가 다시 제출하면 됩니다.<br>마지막 제출만 반영됩니다.</p>
   <button type="button" class="again" id="again">고쳐서 다시 제출</button>
+  <section class="up">
+    <h2>기말 발표자료 올리기</h2>
+    <p><b>조별로 한 명만</b> 올리면 됩니다. 파일 이름은 <b>조이름_발표자료</b>로 해 주세요.</p>
+    <a class="upbtn" href="https://www.dropbox.com/request/00zsisv5dhe05ph6ueq9" target="_blank" rel="noopener">발표자료 올리기 ↗</a>
+  </section>
 </div>
 </main>
 <script>
